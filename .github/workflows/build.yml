@@ -11,6 +11,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
       - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
@@ -31,7 +34,12 @@ jobs:
       - name: Generate Project
         run: |
           PKG_PATH="app/src/main/java/com/midosxq/netblocker"
-          mkdir -p "$PKG_PATH" app/src/main/res/layout app/src/main/res/values
+          mkdir -p "$PKG_PATH" app/src/main/res/layout app/src/main/res/values app/src/main/res/mipmap-xxxhdpi
+
+          if [ -f "assets/applogo/logo.png" ]; then
+            cp assets/applogo/logo.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+            cp assets/applogo/logo.png app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png
+          fi
 
           cat << 'EOF' > settings.gradle.kts
           pluginManagement {
@@ -109,6 +117,8 @@ jobs:
 
               <application
                   android:label="@string/app_name"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@style/Theme.NetBlocker"
                   android:allowBackup="false">
                   <activity android:name=".MainActivity" android:exported="true">
