@@ -34,7 +34,7 @@ jobs:
       - name: Generate Project
         run: |
           PKG_PATH="app/src/main/java/com/midosxq/netblocker"
-          mkdir -p "$PKG_PATH" app/src/main/res/layout app/src/main/res/values app/src/main/res/mipmap-xxxhdpi
+          mkdir -p "$PKG_PATH" app/src/main/res/layout app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-xxxhdpi
 
           if [ -f "assets/applogo/logo.png" ]; then
             cp assets/applogo/logo.png app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
@@ -42,9 +42,7 @@ jobs:
           fi
 
           cat << 'EOF' > settings.gradle.kts
-          pluginManagement {
-              repositories { google(); mavenCentral(); gradlePluginPortal() }
-          }
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories { google(); mavenCentral() }
@@ -78,8 +76,8 @@ jobs:
                   applicationId = "com.midosxq.netblocker"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 3
+                  versionName = "2.0"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -101,10 +99,88 @@ jobs:
           </resources>
           EOF
 
+          cat << 'EOF' > app/src/main/res/values/colors.xml
+          <resources>
+              <color name="nb_bg">#0D1321</color>
+              <color name="nb_card">#151E32</color>
+              <color name="nb_card_stroke">#24314D</color>
+              <color name="nb_accent">#00D1FF</color>
+              <color name="nb_danger">#FF4D5A</color>
+              <color name="nb_warn">#FFA726</color>
+              <color name="nb_ok">#2DD4BF</color>
+              <color name="nb_text">#F1F5F9</color>
+              <color name="nb_muted">#8A9BB8</color>
+              <color name="nb_pill_off">#1C2740</color>
+          </resources>
+          EOF
+
           cat << 'EOF' > app/src/main/res/values/themes.xml
           <resources>
-              <style name="Theme.NetBlocker" parent="Theme.Material3.DayNight.NoActionBar" />
+              <style name="Theme.NetBlocker" parent="Theme.Material3.Dark.NoActionBar">
+                  <item name="android:windowBackground">@color/nb_bg</item>
+                  <item name="android:statusBarColor">@color/nb_bg</item>
+                  <item name="android:navigationBarColor">@color/nb_bg</item>
+                  <item name="colorPrimary">@color/nb_accent</item>
+                  <item name="colorSecondary">@color/nb_danger</item>
+                  <item name="colorSurface">@color/nb_card</item>
+              </style>
           </resources>
+          EOF
+
+          for d in bg_card bg_search; do
+          cat << 'EOF' > "app/src/main/res/drawable/${d}.xml"
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="@color/nb_card" />
+              <corners android:radius="14dp" />
+              <stroke android:width="1dp" android:color="@color/nb_card_stroke" />
+          </shape>
+          EOF
+          done
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_pill_allowed.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="@color/nb_pill_off" />
+              <corners android:radius="10dp" />
+              <stroke android:width="1dp" android:color="#2E3E61" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_pill_blocked.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="@color/nb_danger" />
+              <corners android:radius="10dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_pill_warn.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#3A2812" />
+              <corners android:radius="10dp" />
+              <stroke android:width="1dp" android:color="@color/nb_warn" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_chip_off.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="@color/nb_card" />
+              <corners android:radius="20dp" />
+              <stroke android:width="1dp" android:color="@color/nb_card_stroke" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_chip_on.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#113A4D" />
+              <corners android:radius="20dp" />
+              <stroke android:width="1dp" android:color="@color/nb_accent" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_sheet.xml
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="@color/nb_bg" />
+              <corners android:topLeftRadius="22dp" android:topRightRadius="22dp" />
+          </shape>
           EOF
 
           cat << 'EOF' > app/src/main/AndroidManifest.xml
@@ -114,6 +190,8 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
               <application
                   android:label="@string/app_name"
@@ -121,12 +199,16 @@ jobs:
                   android:roundIcon="@mipmap/ic_launcher_round"
                   android:theme="@style/Theme.NetBlocker"
                   android:allowBackup="false">
-                  <activity android:name=".MainActivity" android:exported="true">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:windowSoftInputMode="stateHidden|adjustResize">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
                   <service
                       android:name=".NetBlockerVpnService"
                       android:permission="android.permission.BIND_VPN_SERVICE"
@@ -139,20 +221,50 @@ jobs:
                           <action android:name="android.net.VpnService" />
                       </intent-filter>
                   </service>
+
+                  <service
+                      android:name=".NetBlockerTileService"
+                      android:label="NetBlocker"
+                      android:icon="@android:drawable/ic_lock_lock"
+                      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.quicksettings.action.QS_TILE" />
+                      </intent-filter>
+                  </service>
+
+                  <receiver android:name=".BootReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.BOOT_COMPLETED" />
+                      </intent-filter>
+                  </receiver>
+
+                  <receiver android:name=".PackageAddedReceiver" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.PACKAGE_ADDED" />
+                          <data android:scheme="package" />
+                      </intent-filter>
+                  </receiver>
               </application>
           </manifest>
           EOF
 
           cat << 'EOF' > app/src/main/res/layout/activity_main.xml
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              xmlns:app="http://schemas.android.com/apk/res-auto"
               android:orientation="vertical"
+              android:background="@color/nb_bg"
               android:layout_width="match_parent"
               android:layout_height="match_parent"
-              android:padding="16dp">
+              android:paddingHorizontal="14dp"
+              android:paddingTop="14dp">
 
               <LinearLayout
                   android:orientation="horizontal"
                   android:gravity="center_vertical"
+                  android:background="@drawable/bg_card"
+                  android:paddingHorizontal="14dp"
+                  android:paddingVertical="12dp"
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content">
                   <LinearLayout
@@ -162,15 +274,17 @@ jobs:
                       android:layout_height="wrap_content">
                       <TextView
                           android:text="NetBlocker"
-                          android:textSize="22sp"
+                          android:textSize="20sp"
                           android:textStyle="bold"
+                          android:textColor="@color/nb_text"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content" />
                       <TextView
                           android:id="@+id/tvStatus"
                           android:text="Nonaktif"
-                          android:textSize="13sp"
-                          android:alpha="0.7"
+                          android:textSize="11sp"
+                          android:textColor="@color/nb_muted"
+                          android:layout_marginTop="2dp"
                           android:layout_width="wrap_content"
                           android:layout_height="wrap_content" />
                   </LinearLayout>
@@ -180,22 +294,100 @@ jobs:
                       android:layout_height="wrap_content" />
               </LinearLayout>
 
-              <EditText
-                  android:id="@+id/etSearch"
-                  android:hint="Cari aplikasi..."
-                  android:singleLine="true"
-                  android:layout_marginTop="12dp"
+              <LinearLayout
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:layout_marginTop="10dp"
                   android:layout_width="match_parent"
-                  android:layout_height="wrap_content" />
+                  android:layout_height="wrap_content">
+                  <TextView
+                      android:id="@+id/btnLockdown"
+                      android:text="Lockdown OFF"
+                      android:textSize="11sp"
+                      android:textStyle="bold"
+                      android:textColor="@color/nb_muted"
+                      android:background="@drawable/bg_pill_allowed"
+                      android:paddingHorizontal="12dp"
+                      android:paddingVertical="7dp"
+                      android:layout_marginEnd="8dp"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content" />
+                  <TextView
+                      android:id="@+id/btnSort"
+                      android:text="Sort: Nama"
+                      android:textSize="11sp"
+                      android:textStyle="bold"
+                      android:textColor="@color/nb_accent"
+                      android:background="@drawable/bg_pill_allowed"
+                      android:paddingHorizontal="12dp"
+                      android:paddingVertical="7dp"
+                      android:layout_marginEnd="8dp"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content" />
+                  <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+                  <TextView
+                      android:id="@+id/btnMenu"
+                      android:text="Opsi ▾"
+                      android:textSize="11sp"
+                      android:textStyle="bold"
+                      android:textColor="@color/nb_text"
+                      android:background="@drawable/bg_pill_allowed"
+                      android:paddingHorizontal="12dp"
+                      android:paddingVertical="7dp"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content" />
+              </LinearLayout>
 
-              <CheckBox
-                  android:id="@+id/cbSystem"
-                  android:text="Tampilkan aplikasi sistem"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content" />
+              <LinearLayout
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:background="@drawable/bg_search"
+                  android:paddingHorizontal="12dp"
+                  android:layout_marginTop="10dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="44dp">
+                  <ImageView
+                      android:src="@android:drawable/ic_menu_search"
+                      android:layout_width="18dp"
+                      android:layout_height="18dp"
+                      android:layout_marginEnd="8dp"
+                      app:tint="@color/nb_muted" />
+                  <EditText
+                      android:id="@+id/etSearch"
+                      android:hint="Cari nama atau package..."
+                      android:textColor="@color/nb_text"
+                      android:textColorHint="@color/nb_muted"
+                      android:textSize="13sp"
+                      android:background="@android:color/transparent"
+                      android:singleLine="true"
+                      android:layout_width="0dp"
+                      android:layout_weight="1"
+                      android:layout_height="match_parent" />
+              </LinearLayout>
+
+              <HorizontalScrollView
+                  android:scrollbars="none"
+                  android:layout_marginTop="10dp"
+                  android:layout_marginBottom="8dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <LinearLayout
+                      android:orientation="horizontal"
+                      android:gravity="center_vertical"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content">
+                      <TextView android:id="@+id/chipUser" android:text="User" android:textSize="12sp" android:textStyle="bold" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:layout_marginEnd="6dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                      <TextView android:id="@+id/chipSystem" android:text="Sistem" android:textSize="12sp" android:textStyle="bold" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:layout_marginEnd="6dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                      <TextView android:id="@+id/chipBlocked" android:text="Diblokir" android:textSize="12sp" android:textStyle="bold" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:layout_marginEnd="6dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                      <TextView android:id="@+id/chipWhite" android:text="Whitelist" android:textSize="12sp" android:textStyle="bold" android:paddingHorizontal="12dp" android:paddingVertical="6dp" android:layout_marginEnd="10dp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                      <TextView android:id="@+id/tvCount" android:text="0 app" android:textSize="11sp" android:textColor="@color/nb_muted" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                  </LinearLayout>
+              </HorizontalScrollView>
 
               <androidx.recyclerview.widget.RecyclerView
                   android:id="@+id/rvApps"
+                  android:clipToPadding="false"
+                  android:paddingBottom="16dp"
                   android:layout_width="match_parent"
                   android:layout_height="0dp"
                   android:layout_weight="1" />
@@ -206,43 +398,117 @@ jobs:
           <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
               android:orientation="horizontal"
               android:gravity="center_vertical"
-              android:paddingVertical="8dp"
+              android:background="@drawable/bg_card"
+              android:paddingHorizontal="12dp"
+              android:paddingVertical="10dp"
+              android:layout_marginBottom="8dp"
               android:layout_width="match_parent"
               android:layout_height="wrap_content">
               <ImageView
                   android:id="@+id/ivIcon"
                   android:layout_width="40dp"
                   android:layout_height="40dp"
-                  android:layout_marginEnd="12dp" />
+                  android:layout_marginEnd="10dp" />
               <LinearLayout
                   android:orientation="vertical"
                   android:layout_weight="1"
                   android:layout_width="0dp"
-                  android:layout_height="wrap_content">
-                  <TextView
-                      android:id="@+id/tvLabel"
-                      android:textStyle="bold"
-                      android:singleLine="true"
-                      android:layout_width="wrap_content"
-                      android:layout_height="wrap_content" />
+                  android:layout_height="wrap_content"
+                  android:layout_marginEnd="8dp">
+                  <LinearLayout
+                      android:orientation="horizontal"
+                      android:gravity="center_vertical"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content">
+                      <TextView
+                          android:id="@+id/tvLabel"
+                          android:textSize="14sp"
+                          android:textStyle="bold"
+                          android:textColor="@color/nb_text"
+                          android:singleLine="true"
+                          android:ellipsize="end"
+                          android:layout_weight="1"
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content" />
+                      <TextView
+                          android:id="@+id/tvRisk"
+                          android:text="!"
+                          android:textSize="10sp"
+                          android:textStyle="bold"
+                          android:textColor="@color/nb_warn"
+                          android:background="@drawable/bg_pill_warn"
+                          android:paddingHorizontal="6dp"
+                          android:paddingVertical="1dp"
+                          android:layout_marginStart="6dp"
+                          android:visibility="gone"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content" />
+                  </LinearLayout>
                   <TextView
                       android:id="@+id/tvPkg"
                       android:textSize="11sp"
-                      android:alpha="0.6"
+                      android:textColor="@color/nb_muted"
                       android:singleLine="true"
-                      android:layout_width="wrap_content"
+                      android:ellipsize="end"
+                      android:layout_width="match_parent"
                       android:layout_height="wrap_content" />
               </LinearLayout>
-              <CheckBox
-                  android:id="@+id/cbWifi"
+              <TextView
+                  android:id="@+id/btnWifi"
                   android:text="Wi-Fi"
+                  android:textSize="11sp"
+                  android:textStyle="bold"
+                  android:gravity="center"
+                  android:minWidth="48dp"
+                  android:paddingHorizontal="9dp"
+                  android:paddingVertical="7dp"
+                  android:layout_marginEnd="6dp"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content" />
-              <CheckBox
-                  android:id="@+id/cbData"
+              <TextView
+                  android:id="@+id/btnData"
                   android:text="Data"
+                  android:textSize="11sp"
+                  android:textStyle="bold"
+                  android:gravity="center"
+                  android:minWidth="48dp"
+                  android:paddingHorizontal="9dp"
+                  android:paddingVertical="7dp"
                   android:layout_width="wrap_content"
                   android:layout_height="wrap_content" />
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/sheet_app_detail.xml
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:orientation="vertical"
+              android:background="@drawable/bg_sheet"
+              android:padding="20dp"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content">
+              <LinearLayout
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <ImageView android:id="@+id/shIcon" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="12dp" />
+                  <LinearLayout android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
+                      <TextView android:id="@+id/shName" android:textSize="17sp" android:textStyle="bold" android:textColor="@color/nb_text" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                      <TextView android:id="@+id/shPkg" android:textSize="12sp" android:textColor="@color/nb_muted" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <TextView android:id="@+id/shMeta" android:textSize="12sp" android:textColor="@color/nb_muted" android:layout_marginTop="12dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+              <TextView android:id="@+id/shPerms" android:textSize="12sp" android:textColor="@color/nb_warn" android:background="@drawable/bg_card" android:padding="12dp" android:layout_marginTop="10dp" android:layout_width="match_parent" android:layout_height="wrap_content" />
+
+              <LinearLayout android:orientation="horizontal" android:layout_marginTop="14dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                  <Button android:id="@+id/shBlockAll" android:text="Blokir Total" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:backgroundTint="@color/nb_danger" />
+                  <Button android:id="@+id/shAllowAll" android:text="Izinkan" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:backgroundTint="@color/nb_ok" />
+              </LinearLayout>
+              <LinearLayout android:orientation="horizontal" android:layout_marginTop="6dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                  <Button android:id="@+id/shWhitelist" android:text="Whitelist" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" />
+                  <Button android:id="@+id/shAppInfo" android:text="App Info" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_weight="1" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" />
+              </LinearLayout>
           </LinearLayout>
           EOF
 
@@ -250,34 +516,185 @@ jobs:
           package com.midosxq.netblocker
 
           import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
 
           object NetBlockerPrefs {
               private const val PREF = "netblocker_prefs"
-              private const val KEY_ENABLED = "enabled"
-              private const val KEY_WIFI = "wifi_blocked"
-              private const val KEY_DATA = "data_blocked"
+              private const val K_EN = "enabled"
+              private const val K_ENGINE = "engine" // vpn | root
+              private const val K_LOCK = "lockdown"
+              private const val K_AUTOBLOCK = "autoblock_new"
+              private const val K_WIFI = "wifi_blocked"
+              private const val K_DATA = "data_blocked"
+              private const val K_WHITE = "whitelist"
+
+              private val DEFAULT_WHITE = setOf(
+                  "com.whatsapp", "com.android.dialer", "com.samsung.android.dialer",
+                  "com.google.android.dialer", "com.android.phone"
+              )
 
               private fun sp(ctx: Context) = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
-              fun isEnabled(ctx: Context) = sp(ctx).getBoolean(KEY_ENABLED, false)
-              fun setEnabled(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(KEY_ENABLED, v).apply()
+              fun isEnabled(ctx: Context) = sp(ctx).getBoolean(K_EN, false)
+              fun setEnabled(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(K_EN, v).apply()
 
-              fun getWifiBlocked(ctx: Context): MutableSet<String> =
-                  sp(ctx).getStringSet(KEY_WIFI, emptySet())?.toMutableSet() ?: mutableSetOf()
+              fun getEngine(ctx: Context) = sp(ctx).getString(K_ENGINE, "vpn") ?: "vpn"
+              fun setEngine(ctx: Context, v: String) = sp(ctx).edit().putString(K_ENGINE, v).apply()
 
-              fun getDataBlocked(ctx: Context): MutableSet<String> =
-                  sp(ctx).getStringSet(KEY_DATA, emptySet())?.toMutableSet() ?: mutableSetOf()
+              fun isLockdown(ctx: Context) = sp(ctx).getBoolean(K_LOCK, false)
+              fun setLockdown(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(K_LOCK, v).apply()
 
-              fun setWifiBlocked(ctx: Context, pkg: String, blocked: Boolean) {
-                  val s = getWifiBlocked(ctx)
-                  if (blocked) s.add(pkg) else s.remove(pkg)
-                  sp(ctx).edit().putStringSet(KEY_WIFI, s).apply()
+              fun isAutoBlockNew(ctx: Context) = sp(ctx).getBoolean(K_AUTOBLOCK, false)
+              fun setAutoBlockNew(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean(K_AUTOBLOCK, v).apply()
+
+              fun getWifiBlocked(ctx: Context) = sp(ctx).getStringSet(K_WIFI, emptySet())?.toMutableSet() ?: mutableSetOf()
+              fun getDataBlocked(ctx: Context) = sp(ctx).getStringSet(K_DATA, emptySet())?.toMutableSet() ?: mutableSetOf()
+              fun getWhitelist(ctx: Context) = sp(ctx).getStringSet(K_WHITE, DEFAULT_WHITE)?.toMutableSet() ?: DEFAULT_WHITE.toMutableSet()
+
+              fun setWifiBlocked(ctx: Context, pkg: String, b: Boolean) = updateSet(ctx, K_WIFI, pkg, b)
+              fun setDataBlocked(ctx: Context, pkg: String, b: Boolean) = updateSet(ctx, K_DATA, pkg, b)
+              fun setWhitelisted(ctx: Context, pkg: String, b: Boolean) = updateSet(ctx, K_WHITE, pkg, b)
+
+              fun saveAll(ctx: Context, wifi: Set<String>, data: Set<String>) {
+                  sp(ctx).edit().putStringSet(K_WIFI, wifi).putStringSet(K_DATA, data).apply()
               }
 
-              fun setDataBlocked(ctx: Context, pkg: String, blocked: Boolean) {
-                  val s = getDataBlocked(ctx)
-                  if (blocked) s.add(pkg) else s.remove(pkg)
-                  sp(ctx).edit().putStringSet(KEY_DATA, s).apply()
+              private fun updateSet(ctx: Context, key: String, pkg: String, add: Boolean) {
+                  val s = (sp(ctx).getStringSet(key, if (key == K_WHITE) DEFAULT_WHITE else emptySet()) ?: emptySet()).toMutableSet()
+                  if (add) s.add(pkg) else s.remove(pkg)
+                  sp(ctx).edit().putStringSet(key, s).apply()
+              }
+
+              fun exportJson(ctx: Context): String {
+                  return JSONObject()
+                      .put("lockdown", isLockdown(ctx))
+                      .put("autoBlockNew", isAutoBlockNew(ctx))
+                      .put("wifiBlocked", JSONArray(getWifiBlocked(ctx).toList()))
+                      .put("dataBlocked", JSONArray(getDataBlocked(ctx).toList()))
+                      .put("whitelist", JSONArray(getWhitelist(ctx).toList()))
+                      .toString(2)
+              }
+
+              fun importJson(ctx: Context, raw: String) {
+                  val o = JSONObject(raw)
+                  fun arr(name: String): Set<String> {
+                      val a = o.optJSONArray(name) ?: return emptySet()
+                      return (0 until a.length()).mapNotNull { a.optString(it) }.toSet()
+                  }
+                  sp(ctx).edit()
+                      .putBoolean(K_LOCK, o.optBoolean("lockdown", false))
+                      .putBoolean(K_AUTOBLOCK, o.optBoolean("autoBlockNew", false))
+                      .putStringSet(K_WIFI, arr("wifiBlocked"))
+                      .putStringSet(K_DATA, arr("dataBlocked"))
+                      .putStringSet(K_WHITE, if (o.has("whitelist")) arr("whitelist") else DEFAULT_WHITE)
+                      .apply()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$PKG_PATH/FirewallEngine.kt"
+          package com.midosxq.netblocker
+
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.ApplicationInfo
+          import android.content.pm.PackageManager
+
+          object FirewallEngine {
+              fun resolveBlocked(ctx: Context, transport: String): MutableSet<String> {
+                  val pm = ctx.packageManager
+                  val white = NetBlockerPrefs.getWhitelist(ctx)
+                  val result = if (NetBlockerPrefs.isLockdown(ctx)) {
+                      pm.getInstalledApplications(0)
+                          .filter { (it.flags and ApplicationInfo.FLAG_SYSTEM) == 0 && !white.contains(it.packageName) }
+                          .map { it.packageName }
+                          .toMutableSet()
+                  } else {
+                      when (transport) {
+                          "WIFI" -> NetBlockerPrefs.getWifiBlocked(ctx)
+                          "DATA" -> NetBlockerPrefs.getDataBlocked(ctx)
+                          else -> mutableSetOf()
+                      }
+                  }
+                  result.remove(ctx.packageName)
+                  return result
+              }
+
+              fun isRootAvailable(): Boolean = try {
+                  val p = Runtime.getRuntime().exec(arrayOf("su", "-c", "id"))
+                  p.waitFor() == 0
+              } catch (_: Exception) { false }
+
+              fun apply(ctx: Context) {
+                  if (!NetBlockerPrefs.isEnabled(ctx)) {
+                      stop(ctx)
+                      return
+                  }
+                  if (NetBlockerPrefs.getEngine(ctx) == "root") {
+                      stopVpn(ctx)
+                      applyRootRules(ctx)
+                  } else {
+                      flushRootRules()
+                      ctx.startService(Intent(ctx, NetBlockerVpnService::class.java).apply {
+                          action = NetBlockerVpnService.ACTION_RELOAD
+                      })
+                  }
+              }
+
+              fun stop(ctx: Context) {
+                  stopVpn(ctx)
+                  flushRootRules()
+              }
+
+              private fun stopVpn(ctx: Context) {
+                  ctx.startService(Intent(ctx, NetBlockerVpnService::class.java).apply {
+                      action = NetBlockerVpnService.ACTION_STOP
+                  })
+              }
+
+              private fun execSu(cmd: String) {
+                  try { Runtime.getRuntime().exec(arrayOf("su", "-c", cmd)).waitFor() } catch (_: Exception) {}
+              }
+
+              private fun flushRootRules() {
+                  execSu("iptables -D OUTPUT -j NETBLOCKER 2>/dev/null; iptables -F NETBLOCKER 2>/dev/null; ip6tables -D OUTPUT -j NETBLOCKER 2>/dev/null; ip6tables -F NETBLOCKER 2>/dev/null")
+              }
+
+              private fun applyRootRules(ctx: Context) {
+                  val pm = ctx.packageManager
+                  val cmds = StringBuilder()
+                  for (bin in listOf("iptables", "ip6tables")) {
+                      cmds.append("$bin -N NETBLOCKER 2>/dev/null; $bin -F NETBLOCKER; ")
+                      cmds.append("$bin -D OUTPUT -j NETBLOCKER 2>/dev/null; $bin -I OUTPUT 1 -j NETBLOCKER; ")
+                  }
+                  if (NetBlockerPrefs.isLockdown(ctx)) {
+                      for (pkg in resolveBlocked(ctx, "WIFI")) {
+                          try {
+                              val uid = pm.getApplicationInfo(pkg, 0).uid
+                              cmds.append("iptables -A NETBLOCKER -m owner --uid-owner $uid -j DROP; ")
+                              cmds.append("ip6tables -A NETBLOCKER -m owner --uid-owner $uid -j DROP; ")
+                          } catch (_: PackageManager.NameNotFoundException) {}
+                      }
+                  } else {
+                      for (pkg in NetBlockerPrefs.getWifiBlocked(ctx)) {
+                          try {
+                              val uid = pm.getApplicationInfo(pkg, 0).uid
+                              cmds.append("iptables -A NETBLOCKER -o wlan+ -m owner --uid-owner $uid -j DROP; ")
+                              cmds.append("ip6tables -A NETBLOCKER -o wlan+ -m owner --uid-owner $uid -j DROP; ")
+                          } catch (_: PackageManager.NameNotFoundException) {}
+                      }
+                      for (pkg in NetBlockerPrefs.getDataBlocked(ctx)) {
+                          try {
+                              val uid = pm.getApplicationInfo(pkg, 0).uid
+                              cmds.append("iptables -A NETBLOCKER -o rmnet+ -m owner --uid-owner $uid -j DROP; ")
+                              cmds.append("iptables -A NETBLOCKER -o ccmni+ -m owner --uid-owner $uid -j DROP; ")
+                              cmds.append("ip6tables -A NETBLOCKER -o rmnet+ -m owner --uid-owner $uid -j DROP; ")
+                              cmds.append("ip6tables -A NETBLOCKER -o ccmni+ -m owner --uid-owner $uid -j DROP; ")
+                          } catch (_: PackageManager.NameNotFoundException) {}
+                      }
+                  }
+                  execSu(cmds.toString())
               }
           }
           EOF
@@ -306,7 +723,7 @@ jobs:
                   const val ACTION_START = "com.midosxq.netblocker.START"
                   const val ACTION_RELOAD = "com.midosxq.netblocker.RELOAD"
                   const val ACTION_STOP = "com.midosxq.netblocker.STOP"
-                  private const val CH_ID = "netblocker_ch"
+                  const val CH_ID = "netblocker_ch"
               }
 
               private var vpnFd: ParcelFileDescriptor? = null
@@ -324,8 +741,8 @@ jobs:
                   super.onCreate()
                   cm = getSystemService(ConnectivityManager::class.java)
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                      val ch = NotificationChannel(CH_ID, "NetBlocker", NotificationManager.IMPORTANCE_LOW)
-                      getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+                      getSystemService(NotificationManager::class.java)
+                          .createNotificationChannel(NotificationChannel(CH_ID, "NetBlocker", NotificationManager.IMPORTANCE_LOW))
                   }
               }
 
@@ -333,16 +750,18 @@ jobs:
                   when (intent?.action) {
                       ACTION_STOP -> {
                           stopSinkhole()
-                          NetBlockerPrefs.setEnabled(this, false)
                           stopForeground(STOP_FOREGROUND_REMOVE)
                           stopSelf()
                           return START_NOT_STICKY
                       }
                       ACTION_START, ACTION_RELOAD, null -> {
+                          if (!NetBlockerPrefs.isEnabled(this)) {
+                              stopForeground(STOP_FOREGROUND_REMOVE)
+                              stopSelf()
+                              return START_NOT_STICKY
+                          }
                           if (!running.getAndSet(true)) {
-                              val req = NetworkRequest.Builder()
-                                  .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                                  .build()
+                              val req = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
                               try { cm.registerNetworkCallback(req, netCb) } catch (_: Exception) {}
                           }
                           startFg("NetBlocker aktif")
@@ -361,9 +780,7 @@ jobs:
                       .build()
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                       startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-                  } else {
-                      startForeground(1, n)
-                  }
+                  } else startForeground(1, n)
               }
 
               private fun currentTransport(): String {
@@ -376,70 +793,110 @@ jobs:
               }
 
               private fun reloadRules() {
-                  if (!NetBlockerPrefs.isEnabled(this)) return
-                  val transport = currentTransport()
-                  val blocked = when (transport) {
-                      "WIFI" -> NetBlockerPrefs.getWifiBlocked(this)
-                      "DATA" -> NetBlockerPrefs.getDataBlocked(this)
-                      else -> mutableSetOf()
-                  }
-                  blocked.remove(packageName)
-
-                  val label = when (transport) {
-                      "WIFI" -> "Wi-Fi • ${blocked.size} diblokir"
-                      "DATA" -> "Data • ${blocked.size} diblokir"
-                      else -> "Menunggu jaringan"
-                  }
-                  startFg(label)
+                  if (!NetBlockerPrefs.isEnabled(this) || NetBlockerPrefs.getEngine(this) != "vpn") return
+                  val t = currentTransport()
+                  val blocked = FirewallEngine.resolveBlocked(this, t)
+                  val mode = if (NetBlockerPrefs.isLockdown(this)) "LOCKDOWN" else t
+                  startFg("$mode • ${blocked.size} diblokir")
                   rebuildVpn(blocked)
               }
 
               private fun rebuildVpn(blocked: Set<String>) {
                   stopSinkhole()
                   if (blocked.isEmpty()) return
-                  val builder = Builder()
-                      .setSession("NetBlocker")
-                      .addAddress("10.0.0.2", 32)
-                      .addRoute("0.0.0.0", 0)
-                      .addAddress("fd00::2", 128)
-                      .addRoute("::", 0)
-
+                  val b = Builder().setSession("NetBlocker")
+                      .addAddress("10.0.0.2", 32).addRoute("0.0.0.0", 0)
+                      .addAddress("fd00::2", 128).addRoute("::", 0)
                   var added = 0
                   for (pkg in blocked) {
-                      try {
-                          builder.addAllowedApplication(pkg)
-                          added++
-                      } catch (_: PackageManager.NameNotFoundException) {}
+                      try { b.addAllowedApplication(pkg); added++ } catch (_: PackageManager.NameNotFoundException) {}
                   }
                   if (added == 0) return
-
-                  vpnFd = builder.establish() ?: return
+                  vpnFd = b.establish() ?: return
                   val fd = vpnFd!!.fileDescriptor
                   drainThread = Thread {
                       val buf = ByteArray(32767)
-                      try {
-                          FileInputStream(fd).use { ins ->
-                              while (!Thread.currentThread().isInterrupted) {
-                                  if (ins.read(buf) < 0) break
-                              }
-                          }
-                      } catch (_: Exception) {}
+                      try { FileInputStream(fd).use { while (!Thread.currentThread().isInterrupted && it.read(buf) >= 0) {} } }
+                      catch (_: Exception) {}
                   }.apply { start() }
               }
 
               private fun stopSinkhole() {
-                  drainThread?.interrupt()
-                  drainThread = null
-                  try { vpnFd?.close() } catch (_: Exception) {}
-                  vpnFd = null
+                  drainThread?.interrupt(); drainThread = null
+                  try { vpnFd?.close() } catch (_: Exception) {}; vpnFd = null
               }
 
               override fun onDestroy() {
-                  if (running.getAndSet(false)) {
-                      try { cm.unregisterNetworkCallback(netCb) } catch (_: Exception) {}
-                  }
+                  if (running.getAndSet(false)) try { cm.unregisterNetworkCallback(netCb) } catch (_: Exception) {}
                   stopSinkhole()
                   super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$PKG_PATH/Receivers.kt"
+          package com.midosxq.netblocker
+
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.content.BroadcastReceiver
+          import android.content.Context
+          import android.content.Intent
+          import android.os.Build
+          import androidx.core.app.NotificationCompat
+
+          class BootReceiver : BroadcastReceiver() {
+              override fun onReceive(ctx: Context, intent: Intent) {
+                  if (intent.action == Intent.ACTION_BOOT_COMPLETED && NetBlockerPrefs.isEnabled(ctx)) {
+                      FirewallEngine.apply(ctx)
+                  }
+              }
+          }
+
+          class PackageAddedReceiver : BroadcastReceiver() {
+              override fun onReceive(ctx: Context, intent: Intent) {
+                  if (intent.action != Intent.ACTION_PACKAGE_ADDED) return
+                  if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                  val pkg = intent.data?.schemeSpecificPart ?: return
+                  if (!NetBlockerPrefs.isAutoBlockNew(ctx) || pkg == ctx.packageName) return
+                  NetBlockerPrefs.setWifiBlocked(ctx, pkg, true)
+                  NetBlockerPrefs.setDataBlocked(ctx, pkg, true)
+                  if (NetBlockerPrefs.isEnabled(ctx)) FirewallEngine.apply(ctx)
+
+                  val nm = ctx.getSystemService(NotificationManager::class.java)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      nm.createNotificationChannel(NotificationChannel(NetBlockerVpnService.CH_ID, "NetBlocker", NotificationManager.IMPORTANCE_LOW))
+                  }
+                  val n = NotificationCompat.Builder(ctx, NetBlockerVpnService.CH_ID)
+                      .setSmallIcon(android.R.drawable.ic_lock_lock)
+                      .setContentTitle("App baru diblokir otomatis")
+                      .setContentText(pkg)
+                      .setAutoCancel(true).build()
+                  nm.notify(pkg.hashCode(), n)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > "$PKG_PATH/NetBlockerTileService.kt"
+          package com.midosxq.netblocker
+
+          import android.service.quicksettings.Tile
+          import android.service.quicksettings.TileService
+
+          class NetBlockerTileService : TileService() {
+              override fun onStartListening() = refresh()
+              override fun onClick() {
+                  val next = !NetBlockerPrefs.isEnabled(this)
+                  NetBlockerPrefs.setEnabled(this, next)
+                  if (next) FirewallEngine.apply(this) else FirewallEngine.stop(this)
+                  refresh()
+              }
+              private fun refresh() {
+                  val t = qsTile ?: return
+                  val on = NetBlockerPrefs.isEnabled(this)
+                  t.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                  t.label = if (on) "NetBlocker ON" else "NetBlocker OFF"
+                  t.updateTile()
               }
           }
           EOF
@@ -450,48 +907,90 @@ jobs:
           import android.app.Activity
           import android.content.Intent
           import android.content.pm.ApplicationInfo
+          import android.content.pm.PackageManager
           import android.graphics.drawable.Drawable
+          import android.net.Uri
           import android.net.VpnService
+          import android.os.Build
           import android.os.Bundle
+          import android.os.PowerManager
+          import android.provider.Settings
           import android.text.Editable
           import android.text.TextWatcher
           import android.view.LayoutInflater
           import android.view.View
           import android.view.ViewGroup
-          import android.widget.CheckBox
+          import android.widget.Button
           import android.widget.EditText
           import android.widget.ImageView
+          import android.widget.PopupMenu
           import android.widget.TextView
+          import android.widget.Toast
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
           import androidx.recyclerview.widget.LinearLayoutManager
           import androidx.recyclerview.widget.RecyclerView
+          import com.google.android.material.bottomsheet.BottomSheetDialog
           import com.google.android.material.materialswitch.MaterialSwitch
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
 
           data class AppItem(
               val label: String,
               val pkg: String,
               val icon: Drawable,
-              val isSystem: Boolean
+              val isSystem: Boolean,
+              val uid: Int,
+              val installTime: Long,
+              val risks: List<String>
           )
 
           class MainActivity : AppCompatActivity() {
               private lateinit var swMaster: MaterialSwitch
               private lateinit var tvStatus: TextView
+              private lateinit var tvCount: TextView
+              private lateinit var btnLockdown: TextView
+              private lateinit var btnSort: TextView
+              private lateinit var btnMenu: TextView
               private lateinit var etSearch: EditText
-              private lateinit var cbSystem: CheckBox
+              private lateinit var chipUser: TextView
+              private lateinit var chipSystem: TextView
+              private lateinit var chipBlocked: TextView
+              private lateinit var chipWhite: TextView
               private lateinit var adapter: AppAdapter
-              private var allApps: List<AppItem> = emptyList()
 
-              private val vpnLauncher = registerForActivityResult(
-                  ActivityResultContracts.StartActivityForResult()
-              ) { res ->
-                  if (res.resultCode == Activity.RESULT_OK) {
-                      enableService()
+              private var allApps: List<AppItem> = emptyList()
+              private var filterMode = 0
+              private var sortMode = 0
+
+              private val vpnLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+                  if (r.resultCode == Activity.RESULT_OK) {
+                      NetBlockerPrefs.setEnabled(this, true)
+                      FirewallEngine.apply(this)
+                      updateHeader()
                   } else {
                       swMaster.isChecked = false
-                      tvStatus.text = "Izin VPN ditolak"
+                      toast("Izin VPN ditolak")
                   }
+              }
+
+              private val exportLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                  if (uri != null) try {
+                      contentResolver.openOutputStream(uri)?.use { it.write(NetBlockerPrefs.exportJson(this).toByteArray()) }
+                      toast("Backup tersimpan")
+                  } catch (e: Exception) { toast("Gagal backup") }
+              }
+
+              private val importLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                  if (uri != null) try {
+                      val raw = contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: return@registerForActivityResult
+                      NetBlockerPrefs.importJson(this, raw)
+                      FirewallEngine.apply(this)
+                      updateHeader(); filterApps()
+                      toast("Aturan dipulihkan")
+                  } catch (e: Exception) { toast("File JSON tidak valid") }
               }
 
               override fun onCreate(savedInstanceState: Bundle?) {
@@ -500,104 +999,262 @@ jobs:
 
                   swMaster = findViewById(R.id.swMaster)
                   tvStatus = findViewById(R.id.tvStatus)
+                  tvCount = findViewById(R.id.tvCount)
+                  btnLockdown = findViewById(R.id.btnLockdown)
+                  btnSort = findViewById(R.id.btnSort)
+                  btnMenu = findViewById(R.id.btnMenu)
                   etSearch = findViewById(R.id.etSearch)
-                  cbSystem = findViewById(R.id.cbSystem)
+                  chipUser = findViewById(R.id.chipUser)
+                  chipSystem = findViewById(R.id.chipSystem)
+                  chipBlocked = findViewById(R.id.chipBlocked)
+                  chipWhite = findViewById(R.id.chipWhite)
                   val rv = findViewById<RecyclerView>(R.id.rvApps)
 
-                  adapter = AppAdapter { reloadVpn() }
+                  adapter = AppAdapter(
+                      onToggle = { FirewallEngine.apply(this); updateHeader(); if (filterMode == 2) filterApps() },
+                      onClick = { showDetailSheet(it) }
+                  )
                   rv.layoutManager = LinearLayoutManager(this)
                   rv.adapter = adapter
 
                   swMaster.isChecked = NetBlockerPrefs.isEnabled(this)
-                  updateStatus()
+                  updateHeader(); updateChips()
 
-                  swMaster.setOnCheckedChangeListener { _, checked ->
-                      if (checked) {
-                          val prep = VpnService.prepare(this)
-                          if (prep != null) vpnLauncher.launch(prep) else enableService()
+                  swMaster.setOnCheckedChangeListener { _, on ->
+                      if (on) {
+                          if (NetBlockerPrefs.getEngine(this) == "vpn") {
+                              val p = VpnService.prepare(this)
+                              if (p != null) vpnLauncher.launch(p) else { NetBlockerPrefs.setEnabled(this, true); FirewallEngine.apply(this); updateHeader() }
+                          } else {
+                              NetBlockerPrefs.setEnabled(this, true); FirewallEngine.apply(this); updateHeader()
+                          }
                       } else {
-                          NetBlockerPrefs.setEnabled(this, false)
-                          startService(Intent(this, NetBlockerVpnService::class.java).apply {
-                              action = NetBlockerVpnService.ACTION_STOP
-                          })
-                          updateStatus()
+                          NetBlockerPrefs.setEnabled(this, false); FirewallEngine.stop(this); updateHeader()
                       }
                   }
+
+                  btnLockdown.setOnClickListener {
+                      val next = !NetBlockerPrefs.isLockdown(this)
+                      NetBlockerPrefs.setLockdown(this, next)
+                      FirewallEngine.apply(this)
+                      updateHeader(); filterApps()
+                      toast(if (next) "Lockdown ON (kecuali Whitelist)" else "Lockdown OFF")
+                  }
+
+                  btnSort.setOnClickListener {
+                      sortMode = (sortMode + 1) % 3
+                      btnSort.text = when (sortMode) { 0 -> "Sort: Nama"; 1 -> "Sort: Terbaru"; else -> "Sort: Diblokir" }
+                      filterApps()
+                  }
+
+                  btnMenu.setOnClickListener { showOptionsMenu(it) }
+
+                  chipUser.setOnClickListener { filterMode = 0; updateChips(); filterApps() }
+                  chipSystem.setOnClickListener { filterMode = 1; updateChips(); filterApps() }
+                  chipBlocked.setOnClickListener { filterMode = 2; updateChips(); filterApps() }
+                  chipWhite.setOnClickListener { filterMode = 3; updateChips(); filterApps() }
 
                   etSearch.addTextChangedListener(object : TextWatcher {
                       override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                       override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = filterApps()
                       override fun afterTextChanged(s: Editable?) {}
                   })
-                  cbSystem.setOnCheckedChangeListener { _, _ -> filterApps() }
 
                   loadApps()
               }
 
-              private fun enableService() {
-                  NetBlockerPrefs.setEnabled(this, true)
-                  startService(Intent(this, NetBlockerVpnService::class.java).apply {
-                      action = NetBlockerVpnService.ACTION_START
-                  })
-                  updateStatus()
+              private fun showOptionsMenu(anchor: View) {
+                  val pm = PopupMenu(this, anchor)
+                  val autoOn = if (NetBlockerPrefs.isAutoBlockNew(this)) "✓ " else ""
+                  val engLabel = if (NetBlockerPrefs.getEngine(this) == "root") "Root (iptables)" else "VPN Lokal"
+                  pm.menu.add(0, 1, 0, "Blokir Semua App User")
+                  pm.menu.add(0, 2, 1, "Izinkan Semua (Reset)")
+                  pm.menu.add(0, 3, 2, "${autoOn}Auto-Block App Baru")
+                  pm.menu.add(0, 4, 3, "Engine: $engLabel (Ganti)")
+                  pm.menu.add(0, 5, 4, "Backup Rules (JSON)")
+                  pm.menu.add(0, 6, 5, "Restore Rules (JSON)")
+                  pm.menu.add(0, 7, 6, "Bebaskan Optimasi Baterai")
+                  pm.setOnMenuItemClickListener { item ->
+                      when (item.itemId) {
+                          1 -> {
+                              val userPkgs = allApps.filter { !it.isSystem }.map { it.pkg }.toSet()
+                              NetBlockerPrefs.saveAll(this, userPkgs, userPkgs)
+                              FirewallEngine.apply(this); updateHeader(); filterApps(); toast("Semua app user diblokir")
+                          }
+                          2 -> {
+                              NetBlockerPrefs.saveAll(this, emptySet(), emptySet())
+                              NetBlockerPrefs.setLockdown(this, false)
+                              FirewallEngine.apply(this); updateHeader(); filterApps(); toast("Aturan direset")
+                          }
+                          3 -> {
+                              val next = !NetBlockerPrefs.isAutoBlockNew(this)
+                              NetBlockerPrefs.setAutoBlockNew(this, next)
+                              toast(if (next) "Auto-Block App Baru aktif" else "Auto-Block dimatikan")
+                          }
+                          4 -> {
+                              if (NetBlockerPrefs.getEngine(this) == "vpn") {
+                                  if (FirewallEngine.isRootAvailable()) {
+                                      NetBlockerPrefs.setEngine(this, "root")
+                                      FirewallEngine.apply(this); updateHeader(); toast("Pindah ke Root iptables")
+                                  } else toast("Root tidak terdeteksi")
+                              } else {
+                                  NetBlockerPrefs.setEngine(this, "vpn")
+                                  FirewallEngine.apply(this); updateHeader(); toast("Pindah ke VPN Lokal")
+                              }
+                          }
+                          5 -> exportLauncher.launch("netblocker-backup.json")
+                          6 -> importLauncher.launch(arrayOf("application/json", "*/*"))
+                          7 -> requestBatteryExemption()
+                      }
+                      true
+                  }
+                  pm.show()
               }
 
-              private fun reloadVpn() {
-                  if (NetBlockerPrefs.isEnabled(this)) {
-                      startService(Intent(this, NetBlockerVpnService::class.java).apply {
-                          action = NetBlockerVpnService.ACTION_RELOAD
-                      })
+              private fun requestBatteryExemption() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                      val pw = getSystemService(PowerManager::class.java)
+                      if (!pw.isIgnoringBatteryOptimizations(packageName)) {
+                          startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                      } else toast("Sudah bebas optimasi baterai")
                   }
               }
 
-              private fun updateStatus() {
-                  tvStatus.text = if (NetBlockerPrefs.isEnabled(this)) "Aktif (VPN Lokal)" else "Nonaktif"
+              private fun showDetailSheet(item: AppItem) {
+                  val dlg = BottomSheetDialog(this)
+                  val v = layoutInflater.inflate(R.layout.sheet_app_detail, null)
+                  v.findViewById<ImageView>(R.id.shIcon).setImageDrawable(item.icon)
+                  v.findViewById<TextView>(R.id.shName).text = item.label
+                  v.findViewById<TextView>(R.id.shPkg).text = item.pkg
+                  val date = SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(item.installTime))
+                  v.findViewById<TextView>(R.id.shMeta).text = "UID: ${item.uid}  •  Install: $date"
+                  val permsView = v.findViewById<TextView>(R.id.shPerms)
+                  if (item.risks.isEmpty()) {
+                      permsView.text = "Tidak ada izin sensitif terdeteksi"
+                      permsView.setTextColor(ContextCompat.getColor(this, R.color.nb_ok))
+                  } else {
+                      permsView.text = "Izin sensitif:\n• " + item.risks.joinToString("\n• ")
+                  }
+                  v.findViewById<Button>(R.id.shBlockAll).setOnClickListener {
+                      NetBlockerPrefs.setWifiBlocked(this, item.pkg, true)
+                      NetBlockerPrefs.setDataBlocked(this, item.pkg, true)
+                      FirewallEngine.apply(this); updateHeader(); filterApps(); dlg.dismiss()
+                  }
+                  v.findViewById<Button>(R.id.shAllowAll).setOnClickListener {
+                      NetBlockerPrefs.setWifiBlocked(this, item.pkg, false)
+                      NetBlockerPrefs.setDataBlocked(this, item.pkg, false)
+                      FirewallEngine.apply(this); updateHeader(); filterApps(); dlg.dismiss()
+                  }
+                  val isW = NetBlockerPrefs.getWhitelist(this).contains(item.pkg)
+                  val btnW = v.findViewById<Button>(R.id.shWhitelist)
+                  btnW.text = if (isW) "Hapus Whitelist" else "Tambah Whitelist"
+                  btnW.setOnClickListener {
+                      NetBlockerPrefs.setWhitelisted(this, item.pkg, !isW)
+                      FirewallEngine.apply(this); filterApps(); dlg.dismiss()
+                  }
+                  v.findViewById<Button>(R.id.shAppInfo).setOnClickListener {
+                      startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.pkg}")))
+                      dlg.dismiss()
+                  }
+                  dlg.setContentView(v)
+                  dlg.show()
+              }
+
+              private fun updateChips() {
+                  listOf(chipUser to 0, chipSystem to 1, chipBlocked to 2, chipWhite to 3).forEach { (c, m) ->
+                      val on = filterMode == m
+                      c.setBackgroundResource(if (on) R.drawable.bg_chip_on else R.drawable.bg_chip_off)
+                      c.setTextColor(ContextCompat.getColor(this, if (on) R.color.nb_accent else R.color.nb_muted))
+                  }
+              }
+
+              private fun updateHeader() {
+                  val w = NetBlockerPrefs.getWifiBlocked(this).size
+                  val d = NetBlockerPrefs.getDataBlocked(this).size
+                  val eng = if (NetBlockerPrefs.getEngine(this) == "root") "Root" else "VPN"
+                  val lock = NetBlockerPrefs.isLockdown(this)
+                  btnLockdown.text = if (lock) "Lockdown ON" else "Lockdown OFF"
+                  btnLockdown.setBackgroundResource(if (lock) R.drawable.bg_pill_blocked else R.drawable.bg_pill_allowed)
+                  btnLockdown.setTextColor(ContextCompat.getColor(this, if (lock) android.R.color.white else R.color.nb_muted))
+                  if (NetBlockerPrefs.isEnabled(this)) {
+                      tvStatus.text = "Aktif ($eng) • $w Wi-Fi • $d Data" + if (lock) " • LOCKDOWN" else ""
+                      tvStatus.setTextColor(ContextCompat.getColor(this, if (lock) R.color.nb_danger else R.color.nb_accent))
+                  } else {
+                      tvStatus.text = "Nonaktif ($eng) • $w Wi-Fi • $d Data"
+                      tvStatus.setTextColor(ContextCompat.getColor(this, R.color.nb_muted))
+                  }
               }
 
               private fun loadApps() {
                   Thread {
                       val pm = packageManager
-                      val list = pm.getInstalledApplications(0)
-                          .filter { it.packageName != packageName }
-                          .map { info ->
-                              val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                              AppItem(pm.getApplicationLabel(info).toString(), info.packageName, pm.getApplicationIcon(info), isSys)
-                          }
-                          .sortedBy { it.label.lowercase() }
-                      runOnUiThread {
-                          allApps = list
-                          filterApps()
+                      val riskyMap = mapOf(
+                          "android.permission.BIND_ACCESSIBILITY_SERVICE" to "Aksesibilitas",
+                          "android.permission.READ_SMS" to "Baca SMS",
+                          "android.permission.SYSTEM_ALERT_WINDOW" to "Overlay Layar",
+                          "android.permission.MANAGE_EXTERNAL_STORAGE" to "Akses Semua File",
+                          "android.permission.REQUEST_INSTALL_PACKAGES" to "Install APK"
+                      )
+                      val list = pm.getInstalledApplications(0).filter { it.packageName != packageName }.map { info ->
+                          val isSys = (info.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                          val pInfo = try { pm.getPackageInfo(info.packageName, PackageManager.GET_PERMISSIONS) } catch (_: Exception) { null }
+                          val req = pInfo?.requestedPermissions ?: emptyArray()
+                          val risks = riskyMap.filterKeys { req.contains(it) }.values.toList()
+                          AppItem(pm.getApplicationLabel(info).toString(), info.packageName, pm.getApplicationIcon(info), isSys, info.uid, pInfo?.firstInstallTime ?: 0L, risks)
                       }
+                      runOnUiThread { allApps = list; filterApps() }
                   }.start()
               }
 
               private fun filterApps() {
                   val q = etSearch.text.toString().trim().lowercase()
-                  val showSys = cbSystem.isChecked
-                  adapter.submit(allApps.filter { (showSys || !it.isSystem) && (q.isEmpty() || it.label.lowercase().contains(q) || it.pkg.lowercase().contains(q)) })
+                  val w = NetBlockerPrefs.getWifiBlocked(this)
+                  val d = NetBlockerPrefs.getDataBlocked(this)
+                  val wl = NetBlockerPrefs.getWhitelist(this)
+                  var list = allApps.filter { item ->
+                      val okMode = when (filterMode) {
+                          0 -> !item.isSystem
+                          1 -> item.isSystem
+                          2 -> w.contains(item.pkg) || d.contains(item.pkg)
+                          else -> wl.contains(item.pkg)
+                      }
+                      okMode && (q.isEmpty() || item.label.lowercase().contains(q) || item.pkg.lowercase().contains(q))
+                  }
+                  list = when (sortMode) {
+                      1 -> list.sortedByDescending { it.installTime }
+                      2 -> list.sortedByDescending { (w.contains(it.pkg) || d.contains(it.pkg)) }
+                      else -> list.sortedBy { it.label.lowercase() }
+                  }
+                  tvCount.text = "${list.size} app"
+                  adapter.submit(list)
               }
+
+              private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
           }
 
-          class AppAdapter(private val onToggle: () -> Unit) : RecyclerView.Adapter<AppAdapter.VH>() {
+          class AppAdapter(
+              private val onToggle: () -> Unit,
+              private val onClick: (AppItem) -> Unit
+          ) : RecyclerView.Adapter<AppAdapter.VH>() {
               private var items: List<AppItem> = emptyList()
-
-              fun submit(list: List<AppItem>) {
-                  items = list
-                  notifyDataSetChanged()
-              }
+              fun submit(list: List<AppItem>) { items = list; notifyDataSetChanged() }
 
               class VH(v: View) : RecyclerView.ViewHolder(v) {
                   val icon: ImageView = v.findViewById(R.id.ivIcon)
                   val label: TextView = v.findViewById(R.id.tvLabel)
                   val pkg: TextView = v.findViewById(R.id.tvPkg)
-                  val cbWifi: CheckBox = v.findViewById(R.id.cbWifi)
-                  val cbData: CheckBox = v.findViewById(R.id.cbData)
+                  val risk: TextView = v.findViewById(R.id.tvRisk)
+                  val btnWifi: TextView = v.findViewById(R.id.btnWifi)
+                  val btnData: TextView = v.findViewById(R.id.btnData)
               }
 
-              override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-                  VH(LayoutInflater.from(parent.context).inflate(R.layout.item_app, parent, false))
-
+              override fun onCreateViewHolder(p: ViewGroup, t: Int) = VH(LayoutInflater.from(p.context).inflate(R.layout.item_app, p, false))
               override fun getItemCount() = items.size
+
+              private fun stylePill(btn: TextView, blocked: Boolean) {
+                  btn.setBackgroundResource(if (blocked) R.drawable.bg_pill_blocked else R.drawable.bg_pill_allowed)
+                  btn.setTextColor(ContextCompat.getColor(btn.context, if (blocked) android.R.color.white else R.color.nb_muted))
+              }
 
               override fun onBindViewHolder(h: VH, pos: Int) {
                   val item = items[pos]
@@ -605,19 +1262,19 @@ jobs:
                   h.icon.setImageDrawable(item.icon)
                   h.label.text = item.label
                   h.pkg.text = item.pkg
+                  h.risk.visibility = if (item.risks.isNotEmpty()) View.VISIBLE else View.GONE
+                  h.itemView.setOnClickListener { onClick(item) }
 
-                  h.cbWifi.setOnCheckedChangeListener(null)
-                  h.cbData.setOnCheckedChangeListener(null)
-                  h.cbWifi.isChecked = NetBlockerPrefs.getWifiBlocked(ctx).contains(item.pkg)
-                  h.cbData.isChecked = NetBlockerPrefs.getDataBlocked(ctx).contains(item.pkg)
+                  var wf = NetBlockerPrefs.getWifiBlocked(ctx).contains(item.pkg)
+                  var dt = NetBlockerPrefs.getDataBlocked(ctx).contains(item.pkg)
+                  stylePill(h.btnWifi, wf)
+                  stylePill(h.btnData, dt)
 
-                  h.cbWifi.setOnCheckedChangeListener { _, checked ->
-                      NetBlockerPrefs.setWifiBlocked(ctx, item.pkg, checked)
-                      onToggle()
+                  h.btnWifi.setOnClickListener {
+                      wf = !wf; NetBlockerPrefs.setWifiBlocked(ctx, item.pkg, wf); stylePill(h.btnWifi, wf); onToggle()
                   }
-                  h.cbData.setOnCheckedChangeListener { _, checked ->
-                      NetBlockerPrefs.setDataBlocked(ctx, item.pkg, checked)
-                      onToggle()
+                  h.btnData.setOnClickListener {
+                      dt = !dt; NetBlockerPrefs.setDataBlocked(ctx, item.pkg, dt); stylePill(h.btnData, dt); onToggle()
                   }
               }
           }
